@@ -68,6 +68,10 @@ inline std::string ToString(DataBrokerMessageTypes messageType) {
           std::string type{"MAG_DATA"};
           return type;
         }
+    case DataBrokerMessageTypes::PT_DATA: {
+		  std::string type{"PT_DATA"};
+		  return type;
+		}
     case DataBrokerMessageTypes::INVALID:
       [[fallthrough]];
     default: {

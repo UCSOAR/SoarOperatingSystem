@@ -113,7 +113,7 @@ typedef struct
 
 typedef struct
 {
-    int32_t     pressure_1;
+    int32_t     pt_mPSI[4];
 } PressureTransducerData;
 
 typedef struct
