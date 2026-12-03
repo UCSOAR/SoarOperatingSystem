@@ -16,6 +16,7 @@
 //#include "main.h"
 #include "SystemDefines.hpp"
 #include "CubeRTOS.hpp"    // FreeRTOS kernel API (CMSIS_V1/V2 agnostic)
+#include <cstdint>
 #include <type_traits>
 
 /************************************
@@ -23,21 +24,52 @@
  ************************************/
 class DMAControl {
 public:
+    static constexpr uint16_t kMaxSyncDmaSize = 256U;
+
+    static inline void ManageDCache(bool clean, void* addr, uint16_t size) {
+        #if (defined(__DCACHE_PRESENT) && (__DCACHE_PRESENT == 1U)) || defined(STM32H7) || defined(STM32H743xx)
+            if ((addr != nullptr) && (size > 0U) && ((SCB->CCR & SCB_CCR_DC_Msk) != 0U)) {
+                const uintptr_t start = reinterpret_cast<uintptr_t>(addr);
+                const uintptr_t aligned = start & ~static_cast<uintptr_t>(31U);
+                const int32_t alignedSize = static_cast<int32_t>(((start - aligned) + size + 31U) & ~static_cast<uintptr_t>(31U));
+                uint32_t* const alignedPtr = reinterpret_cast<uint32_t*>(aligned);
+                if (clean) {
+                    SCB_CleanDCache_by_Addr(alignedPtr, alignedSize);
+                } else {
+                    SCB_InvalidateDCache_by_Addr(alignedPtr, alignedSize);
+                }
+            }
+        #else
+            (void)clean;
+            (void)addr;
+            (void)size;
+        #endif
+    }
+
+    static HAL_StatusTypeDef TransferSync(SPI_HandleTypeDef* handle, const uint8_t* txData, uint8_t* rxData, uint16_t size, uint32_t timeoutMs = 100U);
+    static void OnSpiComplete(SPI_HandleTypeDef* handle, bool isError);
     template <typename HandleType>
     static HAL_StatusTypeDef Transfer(HandleType* handle, uint16_t devAddr, uint8_t* txData, uint8_t* rxData, uint16_t size) {
-        
-        // H7 / G4      Cache Management
-        #if defined(STM32H7) || defined(STM32G4)
-            // Cache To RAM before DMA
-            if (txData != nullptr) SCB_CleanDCache_by_Addr((uint32_t*)txData, size);
-            // Clean Cache to Force read RAM
-            if (rxData != nullptr) SCB_InvalidateDCache_by_Addr((uint32_t*)rxData, size);
-        #endif
+        if (handle == nullptr || size == 0U) {
+            return HAL_ERROR;
+        }
+
+        // Cache management (32-byte line aligned)
+        ManageDCache(true, txData, size);
+        ManageDCache(false, rxData, size);
 
         // ===   SPI Logic   ===
         if constexpr (std::is_same_v<HandleType, SPI_HandleTypeDef>) {
-            // SPI Transfer (Full-Duplex)
-            return HAL_SPI_TransmitReceive_DMA(handle, txData, rxData, size);
+            if (txData != nullptr && rxData != nullptr) {
+                return HAL_SPI_TransmitReceive_DMA(handle, txData, rxData, size);
+            }
+            if (txData != nullptr) {
+                return HAL_SPI_Transmit_DMA(handle, txData, size);
+            }
+            if (rxData != nullptr) {
+                return HAL_SPI_Receive_DMA(handle, rxData, size);
+            }
+            return HAL_ERROR;
         }
 
         // ===   I2C Logic   ===
