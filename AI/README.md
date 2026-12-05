@@ -14,8 +14,9 @@ AI/
   AGENTS.md            Shared rules for all AI tools (source of truth)
   BOARD.template.md    Template for each board's BOARD.md
   skills/
-    explain-soar-code/     (placeholder) explain firmware structure and data flow
-    soar-backend-review/   (placeholder) review diffs against SOAR rules
+    explain-soar-code/     explain firmware structure and trace data flow
+    soar-backend-review/   review branch diffs against SOAR rules
+    soar-build-commit/     build with CubeIDE headless, commit if it compiles
 ```
 
 ## Using it in a board repo

@@ -12,6 +12,11 @@ These repositories are STM32 firmware built in STM32CubeIDE on FreeRTOS, using
 SoarOS (Cube++) C++ wrappers. Code runs on flight hardware. Prefer small, reviewable
 changes, and ask when unsure rather than guessing.
 
+The team builds with the **latest STM32CubeIDE release**. Projects use the GCC
+bundled with the installed CubeIDE, so an older version can produce different errors
+and warnings than the rest of the team sees. If a user's build problem might come
+from an outdated CubeIDE, tell them to update.
+
 ## 1. Hard restrictions: never do these
 
 1. **Never edit CubeMX-generated code outside `USER CODE BEGIN` / `USER CODE END`
@@ -76,8 +81,9 @@ Every task follows the SoarOS task pattern (see
 - Attach data with `AllocateData()` / `CopyDataToCommand()`, which the receiver
   frees via `Reset()`. Use `SetCommandToStaticExternalBuffer()` only for static
   buffers, and synchronize access to them.
-- After a successful `Send`, the sender must not `Reset()` whether it succeeds in sending.
-  the command. Ownership of its data passes to the receiver.
+- After calling `Send`, the sender must not `Reset()` the command, whether or not
+  the send succeeded. On success, ownership of its data passes to the receiver. On
+  failure, `Queue::Send` already calls `Reset()` itself.
 - Use `DataBroker::Publish<T>` / `Subscribe<T>(this)` for sensor and telemetry
   data shared by several tasks. On receipt, use `DataBroker::ExtractData<T>(cm)`,
   then `cm.Reset()`.
@@ -144,5 +150,6 @@ Every task follows the SoarOS task pattern (see
 - Keep changes scoped to the request. Don't refactor unrelated code.
 - If a change needs `.ioc`, submodule or hardware changes, stop and explain what a
   human needs to do.
-- State clearly what you could not verify. You cannot build or flash, so say that
-  the code is untested on hardware.
+- State clearly what you could not verify. Unless you built it (the
+  `soar-build-commit` skill), say the code is unbuilt. You cannot flash, so always
+  say it is untested on hardware.
